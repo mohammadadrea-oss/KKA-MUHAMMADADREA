@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Logistik Nusantara 3D</title>
+<style>
+:root{--bg:#f4f1ea;--fg:#1b1b1b;--pn:rgba(255,255,255,.93);--ac:#d84315;--bd:#c9c3b5;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12161c;--fg:#f2f2f2;--pn:rgba(20,24,30,.93);--ac:#ff7043;--bd:#3a4350;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#12161c;--fg:#f2f2f2;--pn:rgba(20,24,30,.93);--ac:#ff7043;--bd:#3a4350;color-scheme:dark}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);font:14px system-ui,sans-serif;overflow:hidden;touch-action:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+.p{background:var(--pn);border:1px solid var(--bd);border-radius:10px;padding:8px 10px}
+#hud{position:fixed;left:8px;top:calc(8px + env(safe-area-inset-top,0px));max-width:62vw;line-height:1.5}
+#top{position:fixed;right:8px;top:calc(8px + env(safe-area-inset-top,0px));display:flex;gap:6px}
+button,select{font:inherit;color:var(--fg);background:var(--pn);border:1px solid var(--bd);border-radius:8px;padding:6px 10px}
+button.on,button.go{background:var(--ac);color:#fff;border-color:var(--ac)}
+#hint{position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom,0px));font-size:12px;text-align:center;opacity:.9;pointer-events:none}
+#toast{position:fixed;left:50%;top:38%;transform:translateX(-50%);font-size:18px;font-weight:700;pointer-events:none;text-align:center;max-width:80vw}
+#menu{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center}
+#menu[hidden]{display:none}
+#mp{width:min(480px,94vw);max-height:84vh;overflow:auto}
+.tabs{display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--bd)}
+#tc{position:fixed;inset:auto 0 calc(34px + env(safe-area-inset-bottom,0px)) 0;display:none;justify-content:space-between;padding:0 8px;pointer-events:none}
+#tc div{display:grid;gap:5px;pointer-events:auto}
+#tc button{min-width:46px;min-height:42px;opacity:.85;user-select:none;touch-action:none}
+</style></head><body>
+<div id="hud" class="p"></div>
+<div id="top"><select id="lg"><option value="id">Indonesia</option><option value="en">English</option><option value="es">Español</option><option value="ar">العربية</option><option value="ru">Русский</option></select><button id="mb"></button></div>
+<div id="toast"></div><div id="hint" class="p"></div>
+<div id="tc"><div id="tl"></div><div id="tr"></div></div>
+<div id="menu" hidden><div id="mp" class="p"></div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const K=['money','order','shop','cars','mods','homes','buy','use','own','close','low','carry','hint','cabai','benih','sirup','besi','toko','petani','pabrik','konstruksi','engine','tires','turbo','income','dist','home','speed','win','lvl','depot'];
+const T={
+id:['Uang','Pesanan','Menu','Mobil','Modifikasi','Rumah','Beli','Pakai','Dimiliki','Tutup','Uang tidak cukup','Dibawa','WASD jalan | Shift lari | Spasi lompat | C jongkok/berdiri | Q/R tengok kiri/kanan | E ambil/taruh/antar | F masuk/keluar mobil | G buka/tutup bak | M menu','Cabai','Benih','Sirup','Besi','Toko Mitra','Petani','Pabrik Besar','Konstruksi','Mesin','Ban','Turbo','Pendapatan/dtk','Jarak','Rumah Tingkat','Kecepatan','SELAMAT! Kamu Sultan Logistik 100 Triliun!','Lv','Gudang'],
+en:['Money','Order','Menu','Cars','Upgrades','Houses','Buy','Use','Owned','Close','Not enough money','Carrying','WASD walk | Shift run | Space jump | C crouch/stand | Q/R look left/right | E take/put/deliver | F enter/exit car | G open/close cargo | M menu','Chili','Seeds','Syrup','Iron','Partner Store','Farmer','Big Factory','Construction','Engine','Tires','Turbo','Income/s','Distance','House Tier','Speed','CONGRATS! You are a 100 Trillion Logistics Tycoon!','Lv','Depot'],
+es:['Dinero','Pedido','Menú','Coches','Mejoras','Casas','Comprar','Usar','Propio','Cerrar','Dinero insuficiente','Llevas','WASD caminar | Shift correr | Espacio saltar | C agacharse/levantarse | Q/R mirar izq/der | E tomar/dejar/entregar | F entrar/salir | G abrir/cerrar carga | M menú','Chile','Semillas','Jarabe','Hierro','Tienda Aliada','Agricultor','Gran Fábrica','Construcción','Motor','Neumáticos','Turbo','Ingreso/s','Distancia','Casa Nivel','Velocidad','¡FELICIDADES! ¡Eres magnate de 100 billones!','Nv','Almacén'],
+ar:['المال','الطلب','القائمة','السيارات','التحسينات','المنازل','شراء','استخدام','مملوك','إغلاق','المال غير كافٍ','تحمل','WASD مشي | Shift ركض | مسافة قفز | C انحناء/وقوف | Q/R نظر يسار/يمين | E خذ/ضع/سلّم | F ركوب/نزول | G فتح/إغلاق الصندوق | M القائمة','فلفل حار','بذور','شراب','حديد','متجر الشريك','المزارع','المصنع الكبير','البناء','المحرك','الإطارات','توربو','الدخل/ث','المسافة','مستوى المنزل','السرعة','مبروك! أنت قطب لوجستيات بـ 100 تريليون!','م','المستودع'],
+ru:['Деньги','Заказ','Меню','Машины','Тюнинг','Дома','Купить','Выбрать','Есть','Закрыть','Недостаточно денег','Несёшь','WASD ходьба | Shift бег | Пробел прыжок | C присесть/встать | Q/R взгляд влево/вправо | E взять/положить/сдать | F сесть/выйти | G открыть/закрыть кузов | M меню','Перец чили','Семена','Сироп','Железо','Магазин-партнёр','Фермер','Большой завод','Стройка','Двигатель','Шины','Турбо','Доход/с','Расстояние','Дом уровень','Скорость','ПОЗДРАВЛЯЕМ! Вы магнат на 100 трлн!','Ур','Склад']};
+const CARS=[{n:'Pickup Mini',p:100000,s:20,c:0x2e7d32},{n:'Colt Diesel',p:250000,s:25,c:0xf9a825},{n:'Truk Engkel',p:450000,s:30,c:0x1565c0},{n:'Truk Fuso',p:700000,s:36,c:0xc62828}];
+const MODP=[60000,75000,90000],MODK=['engine','tires','turbo'];
+const HOMEP=[5e5,5e6,5e7,5e8,5e9,5e10,5e11,5e12,5e13,1e14];
+const I=[{k:'cabai',d:0,pay:70000,c:0xd32f2f},{k:'benih',d:1,pay:40000,c:0x8bc34a},{k:'sirup',d:2,pay:60000,c:0xab47bc},{k:'besi',d:3,pay:80000,c:0x90a4ae}];
+const D=[{k:'pabrik',x:12,z:-90,c:0x757575,h:12},{k:'petani',x:-90,z:12,c:0x8d6e63,h:6},{k:'toko',x:90,z:-12,c:0xfbc02d,h:7},{k:'konstruksi',x:-12,z:90,c:0xef6c00,h:9}];
+const DEP={x:-16,z:14};
+let S={lang:'id',money:0,cars:[1,0,0,0],car:0,mods:[[0,0,0],[0,0,0],[0,0,0],[0,0,0]],home:0};
+try{const j=localStorage.getItem('logi26');if(j)S=Object.assign(S,JSON.parse(j))}catch(e){}
+const t=k=>T[S.lang][K.indexOf(k)];
+const R=n=>'Rp '+Math.floor(n).toLocaleString('id-ID');
+const $=id=>document.getElementById(id);
+
+/* ---------- 3D ---------- */
+const rd=new THREE.WebGLRenderer({antialias:true});rd.setPixelRatio(Math.min(devicePixelRatio,2));rd.setSize(innerWidth,innerHeight);document.body.appendChild(rd.domElement);
+const sc=new THREE.Scene();sc.background=new THREE.Color(0x87ceeb);sc.fog=new THREE.Fog(0x87ceeb,70,280);
+const cam=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,.1,500);cam.rotation.order='YXZ';sc.add(cam);
+sc.add(new THREE.HemisphereLight(0xffffff,0x557755,1));
+const sun=new THREE.DirectionalLight(0xffffff,.6);sun.position.set(50,80,30);sc.add(sun);
+const mk=(w,h,d,c,x,y,z,p)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshLambertMaterial({color:c}));m.position.set(x,y,z);(p||sc).add(m);return m};
+mk(700,.2,700,0x4caf50,0,-.1,0);mk(12,.22,440,0x444444,0,-.09,0);mk(440,.22,12,0x444444,0,-.09,0);
+mk(.5,.03,440,0xffffff,0,.03,0);mk(440,.03,.5,0xffffff,0,.03,0);
+function lbl(){const c=document.createElement('canvas');c.width=512;c.height=96;const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),depthTest:false}));s.scale.set(20,3.75,1);s.userData.c=c;sc.add(s);return s}
+function draw(s,txt){const x=s.userData.c.getContext('2d');x.clearRect(0,0,512,96);x.fillStyle='rgba(0,0,0,.65)';x.fillRect(0,0,512,96);x.fillStyle='#fff';x.font='bold 42px sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(txt,256,50);s.material.map.needsUpdate=true}
+const bm=new THREE.MeshBasicMaterial({color:0xffd600,transparent:true,opacity:.35,depthWrite:false});
+const beam=(x,z)=>{const b=new THREE.Mesh(new THREE.CylinderGeometry(1.6,1.6,70,12),bm);b.position.set(x,35,z);sc.add(b);return b};
+D.forEach(d=>{mk(16,d.h,12,d.c,d.x,d.h/2,d.z);mk(17,1,13,0x37474f,d.x,d.h+.5,d.z);d.s=lbl();d.s.position.set(d.x,d.h+4,d.z);d.b=beam(d.x,d.z)});
+mk(14,5,10,0x607d8b,DEP.x,2.5,DEP.z);I.forEach((o,i)=>mk(2.4,2.4,2.4,o.c,DEP.x-5+i*3.3,1.2,DEP.z+8));
+const dl=lbl();dl.position.set(DEP.x,9,DEP.z);const db=beam(DEP.x,DEP.z);
+for(let i=0;i<40;i++){const a=Math.random()*6.28,r=30+Math.random()*180,x=Math.cos(a)*r,z=Math.sin(a)*r;if(Math.abs(x)<14||Math.abs(z)<14)continue;mk(.8,4,.8,0x6d4c41,x,2,z);mk(4,4,4,0x2e7d32,x,5.5,z)}
+const hg=new THREE.Group();hg.position.set(26,0,-26);sc.add(hg);
+function buildHouse(){while(hg.children.length)hg.remove(hg.children[0]);if(!S.home)return;const w=5+S.home*1.6,h=3+S.home*.9,c=new THREE.Color().setHSL((S.home*.09)%1,.45,.6);
+mk(w,h,w,c.getHex(),0,h/2,0,hg);const r=new THREE.Mesh(new THREE.ConeGeometry(w*.85,h*.5+1,4),new THREE.MeshLambertMaterial({color:0x8d3b2a}));r.rotation.y=Math.PI/4;r.position.y=h+h*.25+.5;hg.add(r)}
+const wg=new THREE.CylinderGeometry(.55,.55,.4,12);wg.rotateZ(Math.PI/2);const wm=new THREE.MeshLambertMaterial({color:0x111111});
+function buildCar(i){const g=new THREE.Group(),c=CARS[i].c;
+mk(2.4,.6,6.6,0x333333,0,.9,0,g);mk(2.3,1.6,2.1,c,0,1.9,2.2,g);mk(2,.7,.1,0x90caf9,0,2.2,3.27,g);mk(2.5,1.9,3.9,0xeeeeee,0,2,-1.3,g);
+for(const x of[-1.25,1.25])for(const z of[-2.3,2.3]){const w=new THREE.Mesh(wg,wm);w.position.set(x,.55,z);g.add(w)}
+const door=new THREE.Group();door.position.set(-1.25,2,-3.28);mk(2.5,1.9,.1,c,1.25,0,0,door);g.add(door);g.scale.setScalar(1+i*.08);return{g,door}}
+const hold=mk(.4,.4,.4,0xffffff,.3,-.35,-.7,cam);hold.visible=false;
+
+/* ---------- state ---------- */
+const P={x:0,z:0,y:0,vy:0,yaw:Math.PI,pitch:0,crouch:0,look:0,eye:1.65,inCar:false,carry:null};
+const C={x:7,z:7,th:0,v:0,door:0,da:0,cargo:null,m:null};
+let ORD={i:0},mo=false,tab='cars',keys={},tw=0;
+const newOrder=()=>{ORD={i:Math.floor(Math.random()*4)}};newOrder();
+function setCar(){if(C.m)sc.remove(C.m.g);C.m=buildCar(S.car);sc.add(C.m.g)}
+function msg(s,ms=2400){const e=$('toast');e.textContent=s;clearTimeout(tw);tw=setTimeout(()=>e.textContent='',ms)}
+function save(){try{localStorage.setItem('logi26',JSON.stringify(S))}catch(e){}}
+const dist=(x,z,a,b)=>Math.hypot(x-a,z-b);
+
+/* ---------- input ---------- */
+const touch='ontouchstart' in window;
+function dn(c,rep){keys[c]=1;if(!rep)onPress(c)}
+function up(c){keys[c]=0}
+addEventListener('keydown',e=>{if(['Space','ArrowUp','ArrowDown'].includes(e.code))e.preventDefault();dn(e.code,e.repeat)});
+addEventListener('keyup',e=>up(e.code));
+rd.domElement.addEventListener('click',()=>{if(!touch&&!mo&&rd.domElement.requestPointerLock)rd.domElement.requestPointerLock()});
+addEventListener('mousemove',e=>{if(document.pointerLockElement&&!P.inCar){P.yaw-=e.movementX*.0025;P.pitch=Math.max(-1.4,Math.min(1.4,P.pitch-e.movementY*.0025))}});
+let lt=null;
+rd.domElement.addEventListener('touchstart',e=>{lt=e.touches[0]});
+rd.domElement.addEventListener('touchmove',e=>{const q=e.touches[0];if(lt&&!P.inCar){P.yaw-=(q.clientX-lt.clientX)*.005;P.pitch=Math.max(-1.4,Math.min(1.4,P.pitch-(q.clientY-lt.clientY)*.005))}lt=q});
+function pad(box,list){list.forEach(([c,l])=>{const b=document.createElement('button');b.textContent=l;b.onpointerdown=e=>{e.preventDefault();dn(c)};['pointerup','pointercancel','pointerleave'].forEach(v=>b['on'+v]=()=>up(c));box.appendChild(b)})}
+if(touch){$('tc').style.display='flex';
+pad($('tl'),[['KeyW','▲'],['KeyA','◀'],['KeyD','▶'],['KeyS','▼'],['KeyQ','👁◀'],['KeyR','▶👁']]);$('tl').style.gridTemplateColumns='repeat(3,auto)';
+pad($('tr'),[['ShiftLeft','🏃'],['Space','⤒'],['KeyC','🧎'],['KeyE','E'],['KeyF','F'],['KeyG','G']]);$('tr').style.gridTemplateColumns='repeat(3,auto)'}
+
+function enterExit(){
+if(P.inCar){if(Math.abs(C.v)>3)return;P.inCar=false;P.x=C.x+Math.cos(C.th)*3.4;P.z=C.z-Math.sin(C.th)*3.4;P.yaw=C.th+Math.PI;P.pitch=0}
+else if(dist(P.x,P.z,C.x,C.z)<6){P.inCar=true;C.door=0;P.crouch=0}}
+function interact(){
+const o=I[ORD.i],d=D[o.d];
+if(dist(P.x,P.z,DEP.x,DEP.z)<10&&P.carry===null&&C.cargo===null){P.carry=ORD.i;msg('📦 '+t(o.k));return}
+const rx=C.x-Math.sin(C.th)*4.4,rz=C.z-Math.cos(C.th)*4.4;
+if(dist(P.x,P.z,rx,rz)<4.5){
+if(!C.door){msg('🔒 G');return}
+if(P.carry!==null&&C.cargo===null){C.cargo=P.carry;P.carry=null;msg('➡ 🚚')}
+else if(P.carry===null&&C.cargo!==null){P.carry=C.cargo;C.cargo=null;msg('⬅ 📦')}
+return}
+if(P.carry===ORD.i&&dist(P.x,P.z,d.x,d.z)<16){S.money+=o.pay;msg('+'+R(o.pay)+' ✔');P.carry=null;newOrder();save()}}
+function onPress(c){
+if(c==='KeyM'){tm();return}
+if(mo)return;
+if(c==='Space'&&!P.inCar&&P.y<.01)P.vy=6.5;
+if(c==='KeyC'&&!P.inCar)P.crouch^=1;
+if(c==='KeyF')enterExit();
+if(c==='KeyG'&&!P.inCar&&dist(P.x,P.z,C.x,C.z)<8)C.door^=1;
+if(c==='KeyE'&&!P.inCar)interact()}
+
+/* ---------- menu ---------- */
+function tm(){mo=!mo;keys={};if(mo&&document.exitPointerLock)document.exitPointerLock();menu()}
+function st(k){tab=k;menu()}
+function buyCar(i){if(S.cars[i]){S.car=i;setCar();C.cargo=C.cargo}else if(S.money>=CARS[i].p){S.money-=CARS[i].p;S.cars[i]=1;S.car=i;setCar()}else msg(t('low'));save();menu()}
+function buyMod(j){const m=S.mods[S.car];if(m[j]>=5)return;if(S.money>=MODP[j]){S.money-=MODP[j];m[j]++}else msg(t('low'));save();menu()}
+function buyHome(i){if(S.home!==i)return;if(S.money>=HOMEP[i]){S.money-=HOMEP[i];S.home++;buildHouse();if(S.home===10)msg(t('win'),9000)}else msg(t('low'));save();menu()}
+function menu(){const m=$('menu');m.hidden=!mo;if(!mo)return;
+let h='<div class="tabs">'+['cars','mods','homes'].map(k=>`<button class="${tab===k?'on':''}" onclick="st('${k}')">${t(k)}</button>`).join('')+`<button onclick="tm()">✕ ${t('close')}</button></div><b>${t('money')}: ${R(S.money)}</b>`;
+if(tab==='cars')CARS.forEach((c,i)=>{h+=`<div class="row"><span>${c.n}<br><small>${R(c.p)} · ${t('speed')} ${c.s}</small></span><button class="${S.car===i?'on':''}" onclick="buyCar(${i})">${S.cars[i]?(S.car===i?'✔ '+t('own'):t('use')):t('buy')}</button></div>`});
+if(tab==='mods'){h+=`<p>${CARS[S.car].n}</p>`;MODK.forEach((k,j)=>{const l=S.mods[S.car][j];h+=`<div class="row"><span>${t(k)} ${t('lvl')} ${l}/5<br><small>${R(MODP[j])}</small></span><button onclick="buyMod(${j})" ${l>=5?'disabled':''}>${t('buy')}</button></div>`})}
+if(tab==='homes'){h+=`<div><small>${t('income')}: ${R(rate())}</small></div>`;HOMEP.forEach((p,i)=>{h+=`<div class="row"><span>${t('home')} ${i+1}<br><small>${R(p)}</small></span><button class="${S.home===i?'go':''}" onclick="buyHome(${i})" ${S.home>i?'disabled':''}>${S.home>i?'✔ '+t('own'):S.home===i?t('buy'):'🔒'}</button></div>`})}
+$('mp').innerHTML=h}
+const rate=()=>S.home?HOMEP[S.home-1]*.004:0;
+function lang(){document.documentElement.lang=S.lang;document.documentElement.dir=S.lang==='ar'?'rtl':'ltr';$('lg').value=S.lang;$('hint').textContent=t('hint');$('mb').textContent='☰ '+t('shop');
+D.forEach(d=>draw(d.s,t(d.k)));draw(dl,t('depot'));menu()}
+$('lg').onchange=e=>{S.lang=e.target.value;save();lang()};$('mb').onclick=()=>tm();
+
+/* ---------- loop ---------- */
+const lerp=(a,b,k)=>a+(b-a)*Math.min(1,k);
+function upd(dt){
+const ax=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0),az=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0);
+P.look=lerp(P.look,((keys.KeyQ?1:0)-(keys.KeyR?1:0))*1.2,dt*8);
+S.money+=rate()*dt;
+const m=S.mods[S.car];
+if(!P.inCar){
+let sp=(keys.ShiftLeft||keys.ShiftRight?8.5:4)*(P.crouch?.45:1);
+let dx=-Math.sin(P.yaw)*az+Math.cos(P.yaw)*ax,dz=-Math.cos(P.yaw)*az-Math.sin(P.yaw)*ax;const l=Math.hypot(dx,dz)||1;
+if(!mo){P.x+=dx/l*sp*dt*(az||ax?1:0);P.z+=dz/l*sp*dt*(az||ax?1:0)}
+P.vy-=18*dt;P.y+=P.vy*dt;if(P.y<0){P.y=0;P.vy=0}
+P.x=Math.max(-300,Math.min(300,P.x));P.z=Math.max(-300,Math.min(300,P.z));
+P.eye=lerp(P.eye,P.crouch?1:1.65,dt*10);
+cam.position.set(P.x,P.eye+P.y,P.z);cam.rotation.set(P.pitch,P.yaw+P.look,0);
+}else{
+const mx=CARS[S.car].s+m[0]*3,ac=12+S.car*2+m[2]*3,a=mo?0:az;
+if(a)C.v+=a*ac*dt*((a*C.v<0)?2:1);else C.v*=1-Math.min(1,1.2*dt);
+if(keys.Space)C.v*=1-Math.min(1,3*dt);
+C.v=Math.max(-mx*.4,Math.min(mx,C.v));
+C.th+=-(mo?0:ax)*1.4*(1+m[1]*.12)*Math.max(-1,Math.min(1,C.v/8))*dt;
+C.x+=Math.sin(C.th)*C.v*dt;C.z+=Math.cos(C.th)*C.v*dt;
+C.x=Math.max(-300,Math.min(300,C.x));C.z=Math.max(-300,Math.min(300,C.z));
+P.x=C.x;P.z=C.z;
+const an=C.th+P.look;cam.position.lerp(new THREE.Vector3(C.x-Math.sin(an)*10,4.8,C.z-Math.cos(an)*10),Math.min(1,dt*6));cam.lookAt(C.x,2,C.z)}
+C.da=lerp(C.da,C.door?1.9:0,dt*6);
+C.m.g.position.set(C.x,0,C.z);C.m.g.rotation.y=C.th;C.m.door.rotation.y=C.da;
+hold.visible=!P.inCar&&P.carry!==null;if(hold.visible)hold.material.color.setHex(I[P.carry].c);
+const o=I[ORD.i],busy=P.carry!==null||C.cargo!==null;
+D.forEach((d,i)=>d.b.visible=busy&&i===o.d);db.visible=!busy;
+}
+let hu=0;
+function hudUpd(dt){hu+=dt;if(hu<.15)return;hu=0;const o=I[ORD.i],busy=P.carry!==null||C.cargo!==null,tg=busy?D[o.d]:DEP;
+$('hud').innerHTML=`<b>${t('money')}: ${R(S.money)}</b><br>${t('order')}: ${t(o.k)} → ${t(D[o.d].k)} (${R(o.pay)})<br>${t('dist')} → ${t(busy?D[o.d].k:'depot')}: ${Math.round(dist(P.x,P.z,tg.x,tg.z))} m${P.carry!==null?'<br>📦 '+t('carry')+': '+t(I[P.carry].k):''}${C.cargo!==null?'<br>🚚 '+t(I[C.cargo].k):''}<br>${P.inCar?t('speed')+': '+Math.round(Math.abs(C.v)*3.6)+' km/j':''}${S.home?'<br>'+t('home')+' '+S.home+' · '+t('income')+': '+R(rate()):''}`}
+let last=performance.now();
+function loop(n){const dt=Math.min(.05,(n-last)/1000);last=n;upd(dt);hudUpd(dt);rd.render(sc,cam);requestAnimationFrame(loop)}
+addEventListener('resize',()=>{rd.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()});
+setInterval(save,4000);
+setCar();buildHouse();lang();requestAnimationFrame(loop);
+</script></body></html>
